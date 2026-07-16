@@ -1,0 +1,22 @@
+# Build do PyInstaller
+build/
+dist/
+*.spec
+
+# Bytecode do Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Ambiente virtual (se usar)
+venv/
+.venv/
+env/
+
+# Editor
+.vscode/
+.idea/
+
+# Sistema operacional
+Thumbs.db
+desktop.ini
