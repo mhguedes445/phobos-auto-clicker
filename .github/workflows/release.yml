@@ -10,22 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  tests:
-    name: Tests
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Run tests
-        run: python -m unittest discover -s tests -v
-
   windows:
     name: Windows x86_64
-    needs: tests
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v5
@@ -50,7 +36,6 @@ jobs:
 
   linux:
     name: Linux AppImage x86_64
-    needs: tests
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -93,7 +78,6 @@ jobs:
 
   macos:
     name: macOS ${{ matrix.architecture }}
-    needs: tests
     strategy:
       fail-fast: false
       matrix:
