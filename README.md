@@ -21,7 +21,7 @@ python main.py
 
 ## Builds de release
 
-O workflow `.github/workflows/release.yml` compila os pacotes em runners nativas de cada sistema — o PyInstaller não faz cross-compilação entre Windows, Linux e macOS. Para gerar e publicar os artefatos, crie e envie uma tag de versão:
+O workflow `.github/workflows/release.yml` compila os pacotes para Windows e Linux em runners nativas — o PyInstaller não faz cross-compilação entre sistemas. Para gerar e publicar os artefatos, crie e envie uma tag de versão:
 
 ```bash
 git tag v1.0.0
@@ -32,12 +32,8 @@ Quando o workflow terminar, a release no GitHub conterá:
 
 - `PhobosAutoClicker-windows-x86_64.exe` — Windows 64-bit.
 - `PhobosAutoClicker-linux-x86_64.AppImage` — Linux x86_64.
-- `PhobosAutoClicker-macos-x86_64.dmg` e `.zip` — Macs Intel.
-- `PhobosAutoClicker-macos-arm64.dmg` e `.zip` — Macs Apple Silicon (M1 ou posterior).
 
 No Linux, depois de baixar o AppImage, torne-o executável (por exemplo, `chmod +x PhobosAutoClicker-linux-x86_64.AppImage`) e abra-o. O pacote é construído no Ubuntu 22.04 (glibc 2.35), então não roda em distribuições com glibc mais antiga; em sistemas sem FUSE, pode ser necessário extrair o AppImage com `--appimage-extract`.
-
-Os pacotes para macOS são gerados sem assinatura e notarização. O macOS pode exibir um aviso ao abrir; para distribuição sem esse aviso, será necessário assinar com um certificado Apple Developer ID e notarizar a aplicação. Isso requer uma conta Apple Developer e credenciais configuradas como secrets no GitHub Actions.
 
 O ponto de entrada é `main.py`, que conecta a janela às funções centrais do aplicativo. A estrutura principal é:
 
