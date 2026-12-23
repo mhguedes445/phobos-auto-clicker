@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Phobos Auto Clicker
+Comment=Automatize cliques e toques no teclado
+Exec=AppRun
+Icon=phobos-auto-clicker
+Categories=Utility;
+Terminal=false

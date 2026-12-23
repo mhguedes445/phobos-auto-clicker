@@ -1,0 +1,144 @@
+name: Build release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  windows:
+    name: Windows x86_64
+    needs: tests
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build executable
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name PhobosAutoClicker --collect-all customtkinter --collect-all pynput
+          --add-data "visual/purple.json;visual" main.py
+      - name: Name release artifact
+        run: Copy-Item dist/PhobosAutoClicker.exe PhobosAutoClicker-windows-x86_64.exe
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-x86_64
+          path: PhobosAutoClicker-windows-x86_64.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux AppImage x86_64
+    needs: tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build executable
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name PhobosAutoClicker --collect-all customtkinter --collect-all pynput
+          --add-data "visual/purple.json:visual" main.py
+      - name: Assemble AppDir and AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          appdir="PhobosAutoClicker.AppDir"
+          mkdir -p "$appdir/usr/bin" "$appdir/usr/share/icons/hicolor/scalable/apps"
+          cp dist/PhobosAutoClicker "$appdir/usr/bin/PhobosAutoClicker"
+          cp packaging/AppRun "$appdir/AppRun"
+          cp packaging/phobos-auto-clicker.desktop "$appdir/phobos-auto-clicker.desktop"
+          cp packaging/phobos-auto-clicker.svg "$appdir/phobos-auto-clicker.svg"
+          cp packaging/phobos-auto-clicker.svg "$appdir/usr/share/icons/hicolor/scalable/apps/phobos-auto-clicker.svg"
+          ln -s phobos-auto-clicker.svg "$appdir/.DirIcon"
+          chmod +x "$appdir/AppRun" "$appdir/usr/bin/PhobosAutoClicker"
+
+          curl --fail --location --retry 3 \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+            --output appimagetool.AppImage
+          chmod +x appimagetool.AppImage
+          ARCH=x86_64 ./appimagetool.AppImage --appimage-extract-and-run \
+            "$appdir" PhobosAutoClicker-linux-x86_64.AppImage
+          chmod +x PhobosAutoClicker-linux-x86_64.AppImage
+      - uses: actions/upload-artifact@v6
+        with:
+          name: linux-x86_64
+          path: PhobosAutoClicker-linux-x86_64.AppImage
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.architecture }}
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x86_64
+            runner: macos-26-intel
+          - architecture: arm64
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build application bundle
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name PhobosAutoClicker --osx-bundle-identifier com.phobos.autoclicker
+          --collect-all customtkinter --collect-all pynput
+          --add-data "visual/purple.json:visual" main.py
+      - name: Package DMG and ZIP
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/PhobosAutoClicker.app "PhobosAutoClicker-macos-${{ matrix.architecture }}.zip"
+          hdiutil create -volname "Phobos Auto Clicker" -srcfolder dist/PhobosAutoClicker.app -ov -format UDZO "PhobosAutoClicker-macos-${{ matrix.architecture }}.dmg"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macos-${{ matrix.architecture }}
+          path: |
+            PhobosAutoClicker-macos-${{ matrix.architecture }}.dmg
+            PhobosAutoClicker-macos-${{ matrix.architecture }}.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: release-assets/*
+          fail_on_unmatched_files: true
